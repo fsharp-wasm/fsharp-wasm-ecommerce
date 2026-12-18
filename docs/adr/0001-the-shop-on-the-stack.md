@@ -19,6 +19,10 @@ What the stack looks like today is measured, not remembered (2026-12-18, `docs/s
 So the shop must not become the second application that has its own `Money.fs`, its own list-in-a-grid and its own event bus. It is the application that forces the missing pieces into the
 layers below, where accounting, SaaS and the others can use them too.
 
+The data layer the shop builds on is described in `fsharp-wasm-core/docs/data-layer.md`, which reads the nine notes `_NEXT_edge-ghost-enhancement-01…09` with the maintainer's rule that the later idea replaces the
+earlier one. For the shop that means: state as a persistent tree, events in a journal beside it, intents (`AddToCart`, `AdjustStock`, `ApplyDiscount`) as the commands of people and agents alike,
+`NumericDelta` for stock counts so that two offline tills selling the last unit end in an `Unresolved` an agent or a person decides, and a columnar index over product ids for the faceted catalogue.
+
 ## Decision
 
 1. **The shop owns only what is commerce**: product, variant, option, cart, order, payment, fulfilment, pricing and tax rules, the storefront pages, the cockpit pages, the configurator rules.
@@ -46,7 +50,7 @@ first in the named layer.
 | Draft | Carried by | State |
 |---|---|---|
 | §2 Commerce Blueprint (typed executable architecture) | `Graph` documents + `Edit` operations; the blueprint is a document, the same kind the widget editor and workflow editor edit | extend |
-| §2.1 AI Architecture Designer, §7 agents | the same typed commands as the cockpit (`Edit` ops, Ghost patches), capability-scoped by backend `Auth`; the model call is a host import | extend |
+| §2.1 AI Architecture Designer, §7 agents | the same typed commands as the cockpit (intents turned into `Doc` patches), capability-scoped by backend `Auth`; a merge rule asks an agent through `DeferToAgent` (note 05) and the cockpit shows the fallback meanwhile; the model call is a host import | extend |
 | §3.1 scene-graph storefronts | `FSharp.Graphics` (`Scene`, `Layout`, `Hit`, `Widgets`) on the canvas host | exists |
 | §3.2 animation as a primitive | keyframe library + keyframe editor (**task #12**), shared with games and vector painting | **new below** (graphics) |
 | §3.3 beyond the DOM: semantic DOM, SSR, progressive enhancement | `FSharp.Wasm.Ui` (typed HTML, email) for SSR; accessibility mirror of the scene graph's `Semantic` nodes in the runtime's `gfx.js` (today the canvas host ignores them) | extend / **new below** (runtime) |
@@ -67,7 +71,7 @@ first in the named layer.
 | §9.3 durable actors | `FSharp.Wasm.Actors` + an edge host in `fsharp-wasm-edge` | extend |
 | §9.4 durable workflows | `fsharp-wasm-workflow` | exists |
 | §9.5–10 SurrealDB | `Store` adapter in the host | later |
-| §9.6 event-driven consistency (outbox) | an event/outbox library | **new below** (backend, with the Ghost log as its first store) |
+| §9.6 event-driven consistency (outbox) | `Persist.Journal` (exists since 2026-12-18: events in order, a chain per key, frozen versions) as the log; the outbox and its delivery on top, in the backend | extend |
 | §11 channels, feeds | typed export over `Data` (JSON) and `Frame`; CSV in `Data` | **new below** (CSV) |
 | §12 search | index over `Frame` columns; query language over `Live` | **new below** (core) |
 | §13 analytics, experiments | `Frame` cubes (prefix-sum `Cube`, pivot) + `Charts` | exists (accounting) |
@@ -84,7 +88,7 @@ In this order, each as its own task, tested under .NET and as WebAssembly GC, an
 1. **Money** in `FSharp.Wasm.Data`: an exact decimal or integer-minor-unit value with currency, rounding rules and `Format.amount`; SaaS's `Money.fs` and accounting move onto it (consolidation steps of
    `fsharp-wasm-core/docs/consolidation.md`: characterise both, merge by union, keep the old surface for a while).
 2. **Columnar tables** in `Frame`: typed columns, group-by, join, radix sort, CSV in and out. First consumers: the SaaS data view, the cockpit tables, accounting's ledger.
-3. **Events and outbox** (backend): append-only, idempotent by key, replay; the Ghost patch log as the first store. Consumers: the workflow engine's run log, SCADA's alarm journal, the shop.
+3. **Events and outbox**: `Persist.Journal` exists (2026-12-18; consumer `Graph.Timeline`); next the idempotent delivery by key and the replay in the backend. Consumers: the workflow engine's run log, SCADA's alarm journal, the shop.
 4. **`Saas` as a library project** the shop's cockpit references (identity, plans, tenancy, settings), instead of a copy.
 5. **Keyframes** (task #12) and the **accessibility mirror** of the canvas pages.
 6. **Search** index over `Frame`.
