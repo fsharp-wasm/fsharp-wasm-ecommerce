@@ -10,26 +10,26 @@ env:
   COMPILER_REF: 8b672f306f8f6c6cb9df0d532a928e0bd22c3336
 
 jobs:
-  # The kernel under .NET: it builds, and its suites pass.
+  # The kernel and the storefront under .NET: they build, and their suites pass.
   dotnet:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - name: Submodules
-        run: git submodule update --init lib/fsharp-wasm-core lib/wasmecto
+        run: git submodule update --init lib/graphics lib/gui lib/runtime lib/fsharp-wasm-core lib/wasmecto
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
       - name: Suites under .NET
         run: bash build/test.sh dotnet
 
-  # The kernel as WebAssembly GC: the same suites, compiled by fsharp-wasm and run in Node (the results of the two runs are what the shop is measured by).
+  # The kernel as WebAssembly GC (the same suites, compiled by fsharp-wasm and run in Node: the results of the two runs are what the shop is measured by) and the storefront in Chromium.
   wasm:
     runs-on: ubuntu-24.04   # Playwright does not support chromium on ubuntu-latest (26.04) yet
     steps:
       - uses: actions/checkout@v6
       - name: Submodules
-        run: git submodule update --init lib/fsharp-wasm-core lib/wasmecto
+        run: git submodule update --init lib/graphics lib/gui lib/runtime lib/fsharp-wasm-core lib/wasmecto
 
       - name: Compiler checkout
         uses: actions/checkout@v6
@@ -79,3 +79,22 @@ jobs:
           FSHARP_WASM_DIR: ${{ github.workspace }}/compiler
           FSHARP_COMPILER: ${{ github.workspace }}/compiler/vendor/fsharp/artifacts/bin/fsc/Release/net10.0/fsc.dll
         run: bash build/test.sh wasm
+
+      - name: Build StorefrontApp.wasm
+        env:
+          FSHARP_WASM_DIR: ${{ github.workspace }}/compiler
+          FSHARP_COMPILER: ${{ github.workspace }}/compiler/vendor/fsharp/artifacts/bin/fsc/Release/net10.0/fsc.dll
+        run: bash build/build.sh
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --ignore-scripts
+          npx playwright install --with-deps chromium
+      - name: The storefront in Chromium
+        run: node tests/e2e/storefront.mjs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wasm-modules
+          path: |
+            dist/StorefrontApp.wasm
