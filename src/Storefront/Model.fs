@@ -12,8 +12,17 @@ type Env =
       Promotions: Promotion list
       Tax: TaxRule
       Shipping: ShippingRate
+      /// the orders of the shop so far, the newest first (the cockpit lists them)
+      History: Order list
+      /// a file to save: its name and its text
+      Download: string -> string -> unit
       Copy: string -> unit
       Paste: unit -> unit }
+
+/// The shop has two faces: the page that customers buy from and the cockpit that the owner runs it from.
+type Mode =
+    | Shop
+    | Cockpit
 
 type Model =
     { /// the product on show, by its place in the catalogue
@@ -28,6 +37,12 @@ type Model =
       Code: TextBuf
       /// the orders that were placed, the newest first
       Orders: Order list
+      Mode: Mode
+      /// the cockpit's list: the places in `Orders` of the orders it shows, in their order, the status it keeps, the column it sorts by, and the grid that shows it
+      Rows: int[]
+      StatusFilter: Status option
+      Sort: (int * bool) option
+      Grid: Grid.State
       /// what the last thing that was done says
       Said: string
       /// Shift is held: the host's `UiState` tracks it and tells the product
@@ -54,6 +69,12 @@ type Msg =
     | ClearCart
     | Checkout
     | Scrolled of float32
+    | Go of Mode
+    | Filter of Status option
+    | SortBy of int
+    | GridState of Grid.State
+    | Do of Command
+    | Export
 
 module Model =
 
@@ -66,7 +87,8 @@ module Model =
 
     let init (env: Env) : Model =
         let p = List.head env.Products
-        { Product = 0; Chosen = defaults p; Quantity = 1; Cart = Cart.empty "web" p.Base.Currency; CartOpen = false; Code = TextBuf.empty; Orders = []
+        { Product = 0; Chosen = defaults p; Quantity = 1; Cart = Cart.empty "web" p.Base.Currency; CartOpen = false; Code = TextBuf.empty; Orders = env.History
+          Mode = Shop; Rows = Orders.rows (Array.ofList env.History) None None; StatusFilter = None; Sort = None; Grid = Grid.start
           Said = ""; Shift = false; Window = Vec2.zero; Scroll = 0.0f }
 
     let product (env: Env) (m: Model) : Product = List.item m.Product env.Products
@@ -107,6 +129,16 @@ module Model =
     let private withCart (m: Model) (intent: Intent) : Model =
         let cart, events = Cart.apply m.Cart intent
         { m with Cart = cart; Said = tell events }
+
+    /// The cockpit's list again, for the orders as they are: the grid starts at the top.
+    let private refresh (m: Model) : Model =
+        { m with Rows = Orders.rows (Array.ofList m.Orders) m.StatusFilter m.Sort; Grid = Grid.start }
+
+    /// The order that is selected in the cockpit's list.
+    let selected (m: Model) : Order option =
+        match m.Grid.Selected with
+        | Some(r, _) when r >= 0 && r < m.Rows.Length -> Some(List.item m.Rows.[r] m.Orders)
+        | _ -> None
 
     let private code (m: Model) (b: TextBuf) : Model = { m with Code = { b with Text = limited b.Text; Caret = min b.Caret codeLimit; Anchor = min b.Anchor codeLimit } }
 
@@ -149,10 +181,35 @@ module Model =
             let id = "A-" + string (1001 + m.Orders.Length)
             (match Order.place id m.Cart (totals env m) with
              | Ok order ->
-                { m with Orders = order :: m.Orders; Cart = Cart.empty m.Cart.Id m.Cart.Currency; Code = TextBuf.empty; CartOpen = false
-                         Said = "Order " + id + " placed: " + Money.format order.Totals.Total + "." }
+                refresh { m with Orders = order :: m.Orders; Cart = Cart.empty m.Cart.Id m.Cart.Currency; Code = TextBuf.empty; CartOpen = false
+                                 Said = "Order " + id + " placed: " + Money.format order.Totals.Total + "." }
              | Error e -> { m with Said = "Not possible: " + e + "." })
         | Scrolled y -> { m with Scroll = y }
+        | Go mode -> { m with Mode = mode; CartOpen = false; Said = "" }
+        | Filter status -> refresh { m with StatusFilter = status }
+        | SortBy column ->
+            let next =
+                match m.Sort with
+                | Some(c, true) when c = column -> Some(column, false)
+                | Some(c, false) when c = column -> None
+                | _ -> Some(column, true)
+            refresh { m with Sort = next }
+        | GridState s -> { m with Grid = s }
+        | Do command ->
+            (match selected m with
+             | None -> { m with Said = "Select an order first." }
+             | Some order ->
+                match Order.apply order command with
+                | Error e -> { m with Said = "Not possible: " + e + "." }
+                | Ok next ->
+                    let orders = m.Orders |> List.map (fun o -> if o.Id = next.Id then next else o)
+                    let moved = refresh { m with Orders = orders; Said = "Order " + next.Id + " is " + Order.statusName next.Status + "." }
+                    // the order stays selected where the list now has it (it may have left a filter: then nothing is selected)
+                    let place = moved.Rows |> Array.tryFindIndex (fun i -> (List.item i orders).Id = next.Id)
+                    { moved with Grid = { moved.Grid with Selected = place |> Option.map (fun r -> r, 0) } })
+        | Export ->
+            env.Download "orders.csv" (Orders.csv (Array.ofList m.Orders) m.Rows)
+            { m with Said = "Exported " + string m.Rows.Length + (if m.Rows.Length = 1 then " order" else " orders") + " as orders.csv." }
 
     /// Where the keyboard focus goes after a message: into the cart when it opens (onto the way on, or onto the way out of an empty one), and back to the button that opened it when it closes.
     let focusRequest (before: Model) (after: Model) : string option =

@@ -11,7 +11,7 @@ await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 const shot = process.env.SHOP_SHOTS ?? '';
 
 // what `probeX`/`probeY` count
-const FIELD = 0, CHOICE = 1, ADD = 2, QTY = 3, PRODUCT = 4, CART = 5, CARTBTN = 6, LINEBTN = 7;
+const FIELD = 0, CHOICE = 1, ADD = 2, QTY = 3, PRODUCT = 4, CART = 5, CARTBTN = 6, LINEBTN = 7, FACE = 8, STATUS = 9, EXPORT = 10, GRIDK = 11, MOVE = 12;
 const APPLY = 0, ORDER = 1, CLOSE = 2, EMPTY = 3;
 // the choices of the table, in the order of the page: wood (oak, walnut, ash), width (160, 180, 200), legs (straight, folding), finish (oil, lacquer)
 const OAK = 0, WALNUT = 1, ASH = 2, W160 = 3, W180 = 4, W200 = 5, STRAIGHT = 6, FOLDING = 7, OIL = 8, LACQUER = 9;
@@ -86,9 +86,43 @@ try {
   check('Ctrl+A and Ctrl+C put the code on the clipboard', (await page.evaluate(() => navigator.clipboard.readText())) === 'welcome10', JSON.stringify(await page.evaluate(() => navigator.clipboard.readText())));
   await snap('cart-code');
   await click(CARTBTN, ORDER);
-  check('placing the order makes one order with the total of the cart, and empties and closes it', (await ex('orders')) === 1 && (await ex('cartLines')) === 0 && !(await ex('cartOpen')) && (await ex('lastOrderCents')) > 0,
+  check('placing the order makes one more order (the shop has a history of 120) with the total of the cart, and empties and closes it', (await ex('orders')) === 121 && (await ex('cartLines')) === 0 && !(await ex('cartOpen')) && (await ex('lastOrderCents')) > 0,
     `${await ex('orders')} orders, total ${await ex('lastOrderCents')}`);
   await snap('ordered');
+
+  // ── the cockpit ────────────────────────────────────────────────────────────
+  const ordersBefore = await ex('orders');
+  await click(FACE, 1);
+  check('the cockpit shows the orders of the shop, with the one that was just placed', (await ex('mode')) === 1 && (await ex('rowsShown')) === ordersBefore && ordersBefore === 121, `${await ex('mode')} ${await ex('rowsShown')} of ${ordersBefore}`);
+  await snap('cockpit');
+  await click(STATUS, 0);   // all
+  const PAID = 1, DELIVERED = 3;
+  await click(STATUS, 4);   // delivered: all, placed, paid, fulfilled, delivered …
+  check('a status chip keeps the orders of that status', (await ex('rowsShown')) === (await ex('ordersIn', DELIVERED)) && (await ex('rowsShown')) > 0 && (await ex('rowsShown')) < 121, `${await ex('rowsShown')} vs ${await ex('ordersIn', DELIVERED)}`);
+  await click(STATUS, 0);
+  check('"All" brings them all back', (await ex('rowsShown')) === 121);
+  const [file] = await Promise.all([page.waitForEvent('download'), click(EXPORT, 0)]);
+  const csv = (await import('node:fs')).readFileSync(await file.path(), 'utf8');
+  check('Export CSV hands the person orders.csv', file.suggestedFilename() === 'orders.csv', file.suggestedFilename());
+  check('with the header and a record for each order of the list', csv.startsWith('Order,Status,Lines,Pieces,Discount cents,Shipping cents,Total cents\r\n') && csv.split('\r\n').length === 123, String(csv.split('\r\n').length));
+  const [gx, gy] = [await ex('probeX', GRIDK, 0), await ex('probeY', GRIDK, 0)];
+  const header = async (col) => { const b = await box(); await page.mouse.click(b.x + gx + 160 + col * 130 + 65, b.y + gy + 16); await page.waitForTimeout(150); };
+  await header(3);
+  check('a press on the header of a column sorts by it, up', (await ex('sortColumn')) === 3 && (await ex('sortUp')));
+  await header(3);
+  check('and again, down', (await ex('sortColumn')) === 3 && !(await ex('sortUp')));
+  await header(3);
+  check('and a third time takes the sort away', (await ex('sortColumn')) === -1);
+  await click(STATUS, 1);   // placed
+  const cell = async (row) => { const b = await box(); await page.mouse.click(b.x + gx + 20, b.y + gy + 32 + row * 28 + 14); await page.waitForTimeout(150); };
+  await cell(0);
+  check('a press on a row selects the order (it is placed)', (await ex('selectedStatus')) === 0, String(await ex('selectedStatus')));
+  const placedBefore = await ex('ordersIn', 0);
+  await click(MOVE, 0);
+  check('the first move of a placed order is to pay it: it is paid, and has left the list of the placed ones', (await ex('ordersIn', PAID)) > 0 && (await ex('ordersIn', 0)) === placedBefore - 1 && (await ex('rowsShown')) === placedBefore - 1, `${await ex('ordersIn', 0)} placed, ${await ex('rowsShown')} shown`);
+  await snap('cockpit-selected');
+  await click(FACE, 0);
+  check('the shop again', (await ex('mode')) === 0 && (await ex('probeX', ADD, 0)) >= 0);
 
   // ── another product, and a phone ──────────────────────────────────────────
   await click(PRODUCT, 1);

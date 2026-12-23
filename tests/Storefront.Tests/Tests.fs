@@ -10,7 +10,9 @@ open Wasmecto
 open Commerce
 open Storefront
 
-let private env : Env = App.demo
+/// The storefront tests start from a shop that has sold nothing; the cockpit tests from the shop of the demo, which has a history.
+let private env : Env = { App.demo with History = [] }
+let private lived : Env = App.demo
 let private fresh () : Model = Model.init env
 let private send (msgs: Msg list) (m: Model) : Model = msgs |> List.fold (Model.update env) m
 let private choose (o: string) (v: string) : Msg = Choose(o, v)
@@ -127,6 +129,67 @@ let model =
             Expect.equal (Model.focusRequest closed (closed |> send [ More ])) None "nothing else moves it"
     ]
 
+let private sendIn (e: Env) (msgs: Msg list) (m: Model) : Model = msgs |> List.fold (Model.update e) m
+let private shown (m: Model) : Order list = [ for i in m.Rows -> List.item i m.Orders ]
+
+let cockpit =
+    testList "The cockpit" [
+        testCase "the list starts with every order of the shop, by their numbers, and the figures above it add up" <| fun () ->
+            let m = Model.init lived
+            Expect.equal m.Rows.Length 120 "every order"
+            Expect.equal ((shown m).Head.Id, (shown m |> List.last).Id) ("A-1001", "A-1120") "by number, the oldest first"
+            let st = Orders.stats m.Orders
+            Expect.equal st.Count 120 "the count"
+            let paying = m.Orders |> List.filter (fun o -> o.Status = Paid || o.Status = Fulfilled || o.Status = Delivered)
+            Expect.equal st.Revenue.Minor (paying |> List.sumBy (fun o -> o.Totals.Total.Minor)) "the revenue is what the paid, sent and delivered orders brought in"
+            Expect.equal st.Average.Minor (st.Revenue.Minor / int64 paying.Length) "and its average"
+            Expect.equal st.Open (m.Orders |> List.filter (fun o -> not (Order.isFinal o) && o.Status <> Delivered) |> List.length) "the open ones are those that are not over"
+        testCase "a status keeps its orders; a column sorts them, up, down and then not at all; the number of the order breaks a tie" <| fun () ->
+            let m = Model.init lived |> sendIn lived [ Filter(Some Paid) ]
+            Expect.isTrue (m.Rows.Length > 0 && (shown m |> List.forall (fun o -> o.Status = Paid))) "only the paid ones"
+            Expect.equal m.Rows.Length (m.Orders |> List.filter (fun o -> o.Status = Paid) |> List.length) "and all of them"
+            let up = m |> sendIn lived [ Filter None; SortBy 3 ]
+            let totals (m: Model) = shown m |> List.map (fun o -> o.Totals.Total.Minor)
+            Expect.equal (totals up) (totals up |> List.sort) "by total, up"
+            let down = up |> sendIn lived [ SortBy 3 ]
+            Expect.equal (totals down) (totals down |> List.sortDescending) "by total, down"
+            Expect.equal (down |> sendIn lived [ SortBy 3 ]).Sort None "the third press takes the sort away"
+            Expect.equal ((down |> sendIn lived [ SortBy 3 ]).Rows) (Model.init lived).Rows "and the list is by number again"
+            let byStatus = Model.init lived |> sendIn lived [ SortBy 0 ]
+            Expect.equal (shown byStatus |> List.map (fun o -> Orders.rank o.Status)) (shown byStatus |> List.map (fun o -> Orders.rank o.Status) |> List.sort) "by status, in the order of an order's life"
+        testCase "an order that is selected is moved on by a command of the state machine, and stays selected where the list has it now; what cannot be done is said" <| fun () ->
+            let m0 = Model.init lived |> sendIn lived [ Filter(Some Placed) ]
+            let at = m0 |> sendIn lived [ GridState { m0.Grid with Selected = Some(0, 0) } ]
+            let order = (Model.selected at).Value
+            let paid = at |> sendIn lived [ Do(Orders.commandFor order Paid) ]
+            Expect.equal (m0.Orders |> List.find (fun o -> o.Id = order.Id)).Status Placed "the model before is untouched"
+            Expect.equal (paid.Orders |> List.find (fun o -> o.Id = order.Id)).Status Paid "paid now"
+            Expect.equal paid.Said (sprintf "Order %s is paid." order.Id) "and says so"
+            Expect.isTrue (paid.Rows.Length = m0.Rows.Length - 1 && (Model.selected paid).IsNone) "it has left the filter of the placed ones: nothing is selected"
+            let all = Model.init lived |> sendIn lived [ GridState { Grid.start with Selected = Some(0, 0) } ]
+            let first = (Model.selected all).Value
+            let refunded = all |> sendIn lived [ Do(Orders.commandFor first Refunded) ]
+            Expect.stringStarts refunded.Said "Not possible:" "or Order.apply refuses (a placed order is cancelled, not refunded), and the cockpit says why"
+            Expect.equal (Model.selected (Model.init lived)) None "nothing selected, nothing to do"
+            Expect.equal ((Model.init lived) |> sendIn lived [ Do Deliver ]).Said "Select an order first." "and it says so"
+        testCase "Export hands the host the rows on show as a CSV file, with their columns and the amounts in cents" <| fun () ->
+            let files = ResizeArray<string * string>()
+            let e = { lived with Download = fun n t -> files.Add((n, t)) }
+            let m = Model.init e |> sendIn e [ Filter(Some Delivered); Export ]
+            let name, text = files.[0]
+            Expect.equal name "orders.csv" "the name"
+            let lines = text.Split([| "\r\n" |], System.StringSplitOptions.RemoveEmptyEntries)
+            Expect.equal lines.[0] "Order,Status,Lines,Pieces,Discount cents,Shipping cents,Total cents" "the header"
+            Expect.equal lines.Length (m.Rows.Length + 1) "a record for each row on show"
+            Expect.isTrue (lines |> Array.skip 1 |> Array.forall (fun l -> l.Contains ",delivered,")) "only the delivered ones"
+        testCase "an order placed in the shop is in the cockpit's list, and the cockpit can be left for the shop" <| fun () ->
+            let m = Model.init lived |> sendIn lived [ Add; Checkout ]
+            Expect.equal (m.Orders.Length, m.Rows.Length) (121, 121) "one more, in the list"
+            Expect.equal (shown m |> List.last).Id "A-1121" "the number after the last one"
+            let c = m |> sendIn lived [ Go Cockpit; Go Shop ]
+            Expect.equal c.Mode Shop "and back"
+    ]
+
 // ── the scene ──────────────────────────────────────────────────
 
 let private wide = Vec2.create 1280.0f 800.0f
@@ -187,6 +250,30 @@ let scene =
             Expect.equal (app.Model.Orders |> List.map (fun o -> o.Totals.Discount.Minor)) [ 8990L ] "an order with the discount of the code"
             let phoneApp = newApp ()
             Expect.isTrue (nodesOf phoneApp phone |> Array.exists (fun s -> s.Id = "shop/add")) "the same page on a phone"
+        testCase "the cockpit: the shop and the cockpit are two buttons of the bar; the cockpit has its figures, its chips, a list of the orders and the way to export; a status chip keeps its orders" <| fun () ->
+            let app = App.start TextEngine.approximate lived (fun () -> 0.0)
+            click app wide "mode/cockpit"
+            Expect.equal app.Model.Mode Cockpit "the cockpit"
+            let nodes = nodesOf app wide
+            Expect.isTrue (nodes |> Array.exists (fun s -> s.Id = "cockpit/grid" && s.Role = Role.Grid && s.Name = "Orders")) "the list is a grid"
+            Expect.isTrue (nodes |> Array.exists (fun s -> s.Id = "cockpit/export")) "export"
+            Expect.isFalse (nodes |> Array.exists (fun s -> s.Id = "shop/cart" || s.Id = "shop/add")) "the cart and the buying are the shop's"
+            click app wide "cockpit/status/delivered"
+            Expect.isTrue (app.Model.Rows.Length > 0 && app.Model.Rows.Length < 120 && (shown app.Model |> List.forall (fun o -> o.Status = Delivered))) "only the delivered orders"
+            click app wide "cockpit/status/All"
+            Expect.equal app.Model.Rows.Length 120 "all again"
+            click app wide "mode/shop"
+            Expect.isTrue (nodesOf app wide |> Array.exists (fun s -> s.Id = "shop/add")) "the shop again"
+        testCase "an order selected in the list offers the moves that the state machine allows, and a press makes one" <| fun () ->
+            let app = App.start TextEngine.approximate lived (fun () -> 0.0)
+            app.Dispatch(Go Cockpit)
+            app.Dispatch(Filter(Some Placed))
+            app.Dispatch(GridState { app.Model.Grid with Selected = Some(0, 0) })
+            let order = (Model.selected app.Model).Value
+            let buttons = nodesOf app wide |> Array.filter (fun s -> s.Id.StartsWith "cockpit/do/") |> Array.map (fun s -> s.Id)
+            Expect.equal buttons [| "cockpit/do/paid"; "cockpit/do/cancelled" |] "a placed order is paid or cancelled"
+            click app wide "cockpit/do/paid"
+            Expect.equal (app.Model.Orders |> List.find (fun o -> o.Id = order.Id)).Status Paid "paid"
     ]
 
-let suites : Test list = [ model; scene ]
+let suites : Test list = [ model; cockpit; scene ]

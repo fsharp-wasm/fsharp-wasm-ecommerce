@@ -114,4 +114,30 @@ let inventory =
             Expect.equal bad 0 "the invariants held"
     ]
 
-let suites : Test list = [ orders; inventory ]
+let history =
+    testList "The history of the demo shop" [
+        testCase "a history is the same on every run, newest first, with the numbers that were asked for" <| fun () ->
+            let h = Demo.history 120
+            Expect.equal h.Length 120 "as many as asked"
+            Expect.equal (h |> List.map (fun o -> o.Id)) [ for i in 120 .. -1 .. 1 -> "A-" + string (1000 + i) ] "newest first, each number once"
+            Expect.equal (Demo.history 120) h "the same again"
+            Expect.equal (Demo.history 0) [] "none"
+        testCase "every order is what the domain says an order is: lines that add up to the subtotal, totals that add up, a life that the state machine allowed" <| fun () ->
+            for o in Demo.history 300 do
+                let subtotal = o.Lines |> List.sumBy (fun l -> l.Unit.Minor * int64 l.Quantity)
+                Expect.equal o.Totals.Subtotal.Minor subtotal (o.Id + ": the lines add up")
+                Expect.isTrue (o.Lines.Length >= 1 && o.Lines.Length <= 2) (o.Id + ": one or two lines")
+                let discounted = subtotal - o.Totals.Discount.Minor + o.Totals.Shipping.Minor
+                Expect.equal o.Totals.Total.Minor discounted (o.Id + ": the total is the goods less the discount plus the shipping (the tax is included)")
+                let chain = o.History |> List.fold (fun (at, ok) s -> s.To, (ok && s.From = at)) (Placed, true)
+                Expect.isTrue (snd chain && fst chain = o.Status) (o.Id + ": the steps lead from placed to its status")
+        testCase "the shop has lived: every status occurs, most orders are delivered, and the revenue is not nothing" <| fun () ->
+            let h = Demo.history 300
+            let count (s: Status) = h |> List.filter (fun o -> o.Status = s) |> List.length
+            for s in [ Placed; Paid; Fulfilled; Delivered; Cancelled; Refunded ] do
+                Expect.isTrue (count s > 0) (Order.statusName s + " occurs")
+            Expect.isTrue (count Delivered > count Placed + count Paid + count Fulfilled) "most are delivered"
+            Expect.isTrue (h |> List.exists (fun o -> o.Totals.Discount.Minor > 0L)) "a code was used"
+    ]
+
+let suites : Test list = [ orders; inventory; history ]
