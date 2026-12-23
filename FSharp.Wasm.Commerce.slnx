@@ -2,4 +2,6 @@
   <Project Path="src/Commerce.Domain/Commerce.Domain.fsproj" />
   <Project Path="tests/Commerce.Tests/Commerce.Tests.fsproj" />
   <Project Path="tests/Commerce.WasmTests/Commerce.WasmTests.fsproj" />
+  <Project Path="src/Storefront/Storefront.fsproj" />
+  <Project Path="tests/Storefront.Tests/Storefront.Tests.fsproj" />
 </Solution>

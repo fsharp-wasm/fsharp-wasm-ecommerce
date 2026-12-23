@@ -6,7 +6,7 @@ the workflow engine and editor, the actors and the backend (Ghost patches, Auth)
 
 **Status (2026-12-23): the kernel is built.** `src/Commerce.Domain` is the pure kernel of the first slice (the furniture configurator shop): a catalogue with a configurator (options, rules, the price and the
 unit of a configuration, what can still be chosen), the cart as intents and events, promotions, shipping and tax, the order state machine and the stock with all-or-nothing reservations; `tests/Commerce.Tests`
-holds 29 suites that are run under .NET and compiled to WebAssembly GC with the same results (`bash build/test.sh`). The storefront and the cockpit are next. What exists:
+holds 29 suites that are run under .NET and compiled to WebAssembly GC with the same results (`bash build/test.sh`). **The storefront** (`src/Storefront`, a TEA application on the gui library; `src/Storefront.Browser` compiles it to one WebAssembly GC module, `bash build/build.sh`, page `web/index.html`, `bash build/serve.sh`): a product with its options and the rules between them (a choice that breaks one says why), a picture drawn from what is chosen, the price that follows, a cart with a promotion code, the totals of a country, and the order; 16 suites under .NET and 20 checks in Chromium (`node tests/e2e/storefront.mjs`). The cockpit is next. What exists:
 
 - [`docs/shop-system.md`](docs/shop-system.md): the draft of the maintainer, as given.
 - [`docs/adr/0001-the-shop-on-the-stack.md`](docs/adr/0001-the-shop-on-the-stack.md): how the draft maps onto the layers that exist, what is missing below the shop and is built there first, what the shop owns,
