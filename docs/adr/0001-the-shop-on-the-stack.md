@@ -1,6 +1,6 @@
 # ADR 0001: The shop is built on the whole stack
 
-Status: **proposed**, 2026-12-18; waits for the maintainer's go. Nothing here is built yet.
+Status: **accepted**, 2026-12-23 (the maintainer: "the SDK stack is the priority, and the shop too, give it gas"; the answers to the three open questions below are the defaults: yes, the furniture configurator first, the working title stays). Proposed 2026-12-18. What is built is under "Progress".
 
 ## Context
 
@@ -138,3 +138,14 @@ Exit measure: the same checks run twice (both targets), the Chromium end-to-end 
 1. Go for this ADR, and for starting with money, columnar tables and events below the shop?
 2. First slice: the furniture configurator (as the draft proposes), or the cockpit with a plain catalogue first?
 3. Working title: Amano Commerce (draft), or `fsharp-wasm-ecommerce`'s own name for the product?
+
+## Progress
+
+| Step | State | Where, and what was measured |
+|---|---|---|
+| 1. `Money` in `Data` | exists (2026-12-18); the kernel is on it | `Commerce.Domain` prices, totals and tax are `Money`; accounting's amounts are still floats (open, consolidation) |
+| 2. columnar tables, CSV | **done 2026-12-23** | `Frame.Table` and `Data.Csv` in the core (319 of 319 under .NET and as WebAssembly GC); first consumer the SaaS data view and its CSV export (the cockpit's tables are the next) |
+| 3. events and outbox | open | `Persist.Journal` exists |
+| First slice 1: `Commerce.Domain` | **done 2026-12-23** | catalogue with a configurator (options, rules `Excludes` and `Requires`, price, the unit of a configuration, what can still be chosen), the cart as intents and events, promotions, shipping and tax (inclusive and exclusive), the order state machine, the stock with all-or-nothing reservations; 29 suites, the same results under .NET and as WebAssembly GC |
+| First slice 2: the storefront page | open | |
+| First slice 3: the cockpit | open | |

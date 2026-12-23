@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The kernel of the shop: what is commerce and nothing else (ADR 0001).  Pure F#: no host, no clock, no randomness, no I/O; money is `Money` of FSharp.Wasm.Data.  Written in the subset that
+       fsharp-wasm compiles, so that the same sources run under .NET and as WebAssembly GC and the suites are run twice. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Commerce.Domain</AssemblyName>
+    <RootNamespace>Commerce</RootNamespace>
+    <LangVersion>preview</LangVersion>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NuGetAudit>false</NuGetAudit>
+    <NoWarn>$(NoWarn);NU1900;NETSDK1188</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Catalog.fs" />
+    <Compile Include="Pricing.fs" />
+    <Compile Include="Cart.fs" />
+    <Compile Include="Inventory.fs" />
+    <Compile Include="Orders.fs" />
+    <Compile Include="Demo.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../lib/fsharp-wasm-core/FSharp.Wasm.Data/FSharp.Wasm.Data.fsproj" />
+  </ItemGroup>
+</Project>
