@@ -9,6 +9,7 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Orders.fs" />
     <Compile Include="Model.fs" />
     <Compile Include="Picture.fs" />
     <Compile Include="View.fs" />
@@ -18,6 +19,7 @@
     <ProjectReference Include="../Commerce.Domain/Commerce.Domain.fsproj" />
     <ProjectReference Include="../../lib/fsharp-wasm-core/FSharp.Wasm.Data/FSharp.Wasm.Data.fsproj" />
     <ProjectReference Include="../../lib/fsharp-wasm-core/FSharp.Wasm.Edit/FSharp.Wasm.Edit.fsproj" />
+    <ProjectReference Include="../../lib/fsharp-wasm-core/FSharp.Wasm.Frame/FSharp.Wasm.Frame.fsproj" />
     <ProjectReference Include="../../lib/fsharp-wasm-core/FSharp.Wasm.Icons/FSharp.Wasm.Icons.fsproj" />
     <ProjectReference Include="../../lib/graphics/src/FSharp.Graphics.Tea/FSharp.Graphics.Tea.fsproj" />
     <ProjectReference Include="../../lib/graphics/src/FSharp.Graphics.SceneDsl/FSharp.Graphics.SceneDsl.fsproj" />

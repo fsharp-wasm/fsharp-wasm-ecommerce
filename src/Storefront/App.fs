@@ -28,5 +28,7 @@ module App =
           Promotions = Commerce.Demo.promotions
           Tax = Commerce.Demo.germany
           Shipping = Commerce.Demo.shippingDe
+          History = Commerce.Demo.history 120
+          Download = (fun _ _ -> ())
           Copy = ignore
           Paste = ignore }

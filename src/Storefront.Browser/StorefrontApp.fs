@@ -26,6 +26,7 @@ type Page() =
     let mutable dispatch : Msg -> unit = ignore
     let env =
         { App.demo with
+            Download = (fun name text -> Browser.Files.download name "text/csv" text)
             Copy = (fun t -> Browser.Clipboard.writeText t ignore ignore)
             Paste = (fun () -> Browser.Clipboard.readText (fun t -> dispatch (Pasted t)) ignore) }
     let app = App.start text env Gfx.now
@@ -56,7 +57,9 @@ type Page() =
         host.Frame(nowMs, false, 0.0f, fun time size -> app.Build(time, size))
 
     /// The centre of the n-th element of a kind, as the scene is drawn now: where a test clicks.  The kinds: 0 the code field, 1 a choice of an option, 2 the button that adds, 3 the quantity
-    /// (0 less, 1 more), 4 a product in the bar, 5 the cart button, 6 a button of the cart (0 apply, 1 place the order, 2 close, 3 empty it), 7 a button of a line of the cart (less, more, remove, in turn).
+    /// (0 less, 1 more), 4 a product in the bar, 5 the cart button, 6 a button of the cart (0 apply, 1 place the order, 2 close, 3 empty it), 7 a button of a line of the cart (less, more, remove, in turn),
+    /// 8 a face of the shop (0 the shop, 1 the cockpit), 9 a status chip of the cockpit (all, then the statuses in the order of an order's life), 10 the export, 11 the list (its top left corner, not its
+    /// centre: the cells are found from it), 12 a move of the selected order.
     member this.Probe(kind: int, n: int) : Vec2 option =
         let scene = app.Build(0.0f, this.Size)
         let nodes = SemanticTree.collect (Resolve.resolve text 10000.0f scene)
@@ -71,13 +74,18 @@ type Page() =
             | 4 -> isButton s && s.Id.StartsWith "shop/product/"
             | 5 -> s.Id = "shop/cart"
             | 6 -> s.Id = (match n with 0 -> "cart/apply" | 1 -> "cart/checkout" | 2 -> "cart/close" | _ -> "cart/clear")
-            | _ -> isButton s && s.Id.StartsWith "cart/" && ends [ "/less"; "/more"; "/remove" ] s.Id
+            | 7 -> isButton s && s.Id.StartsWith "cart/" && ends [ "/less"; "/more"; "/remove" ] s.Id
+            | 8 -> s.Id = (if n = 0 then "mode/shop" else "mode/cockpit")
+            | 9 -> isButton s && s.Id.StartsWith "cockpit/status/"
+            | 10 -> s.Id = "cockpit/export"
+            | 11 -> s.Role = Role.Grid
+            | _ -> isButton s && s.Id.StartsWith "cockpit/do/"
         let found = nodes |> Array.filter (fun x -> wanted x.Info && x.Visible)
-        let index = if kind = 3 || kind = 6 then 0 else n
+        let index = if kind = 3 || kind = 6 || kind = 8 || kind = 10 || kind = 11 then 0 else n
         if index < 0 || index >= found.Length then None
         else
             let b = found.[index].Bounds
-            Some(Vec2.create (b.X + b.W * 0.5f) (b.Y + b.H * 0.5f))
+            Some(if kind = 11 then Vec2.create b.X b.Y else Vec2.create (b.X + b.W * 0.5f) (b.Y + b.H * 0.5f))
 
 let private page = Page()
 
@@ -168,6 +176,27 @@ let orders () : int = page.App.Model.Orders.Length
 
 [<CompiledName("lastOrderCents")>]
 let lastOrderCents () : int = match page.App.Model.Orders with o :: _ -> int o.Totals.Total.Minor | [] -> -1
+
+/// The cockpit: which face is on show (0 the shop, 1 the cockpit), how many orders its list shows, the status of the selected order (its place in an order's life, -1 none), the column the list is
+/// sorted by (-1 none) and whether it goes up.
+[<CompiledName("mode")>]
+let mode () : int = (match page.App.Model.Mode with Shop -> 0 | Cockpit -> 1)
+
+[<CompiledName("rowsShown")>]
+let rowsShown () : int = page.App.Model.Rows.Length
+
+[<CompiledName("selectedStatus")>]
+let selectedStatus () : int = (match Model.selected page.App.Model with Some o -> Orders.rank o.Status | None -> -1)
+
+[<CompiledName("sortColumn")>]
+let sortColumn () : int = (match page.App.Model.Sort with Some(c, _) -> c | None -> -1)
+
+[<CompiledName("sortUp")>]
+let sortUp () : bool = (match page.App.Model.Sort with Some(_, up) -> up | None -> false)
+
+/// How many of the orders of the list are in a status (its place in an order's life), whatever the list shows.
+[<CompiledName("ordersIn")>]
+let ordersIn (status: int) : int = page.App.Model.Orders |> List.filter (fun o -> Orders.rank o.Status = status) |> List.length
 
 /// Where the n-th element of a kind is (see `Page.Probe`): the x and the y of its centre, in canvas pixels, -1 when there is no such element.
 [<CompiledName("probeX")>]
