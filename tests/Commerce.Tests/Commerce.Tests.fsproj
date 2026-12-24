@@ -13,6 +13,7 @@
     <Compile Include="PricingTests.fs" />
     <Compile Include="CartTests.fs" />
     <Compile Include="OrderTests.fs" />
+    <Compile Include="WireTests.fs" />
     <Compile Include="Suites.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
