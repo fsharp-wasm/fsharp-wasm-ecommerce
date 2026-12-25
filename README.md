@@ -12,6 +12,8 @@ holds 29 suites that are run under .NET and compiled to WebAssembly GC with the 
 - [`docs/adr/0001-the-shop-on-the-stack.md`](docs/adr/0001-the-shop-on-the-stack.md): how the draft maps onto the layers that exist, what is missing below the shop and is built there first, what the shop owns,
   and the first slice. Accepted 2026-12-23; its Progress table says what is done.
 
+A system that keeps and invoices the goods takes the orders and the catalogue as JSON (`Commerce.Wire`): `Wire.order` for an order, `Wire.catalogue` for every unit that can be bought (fsharp-wasm-logistic).
+
 The map of which application builds on which library is generated in the compiler repository (`docs/stack-map.md`); the shop will appear in it, and a library of its own that a second application
 would want is a sign it is in the wrong repository.
 

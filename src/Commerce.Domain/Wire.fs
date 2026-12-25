@@ -57,6 +57,17 @@ module Wire =
             | _, Error e -> Error e
             | _ -> Error "the totals of an order are five amounts"
 
+    /// What the catalogue sells, an entry for each configuration that can be bought (its unit, a name that says which it is, its price): what a system that keeps and invoices
+    /// the goods takes over as its items (`POST /api/shop/products` of fsharp-wasm-logistic).  The products are of one currency, that of the first.
+    let catalogue (products: Product list) : Json =
+        let entry (p: Product) (c: Configuration) : Json =
+            let chosen =
+                p.Options
+                |> List.choose (fun o -> Map.tryFind o.Name c |> Option.bind (fun v -> Configurator.choice p o.Name v) |> Option.map (fun ch -> ch.Label))
+            JObj [ "sku", JStr(Configurator.sku p c); "name", JStr(String.concat ", " (p.Title :: chosen)); "price", amount (Configurator.price p c) ]
+        let currency = match products with p :: _ -> p.Base.Currency.Code | [] -> ""
+        JObj [ "currency", JStr currency; "products", JArr [ for p in products do for c in Configurator.all p -> entry p c ] ]
+
     let command (c: Command) : Json =
         let tagged (name: string) (value: string) = JObj [ "command", JStr name; "value", JStr value ]
         match c with
