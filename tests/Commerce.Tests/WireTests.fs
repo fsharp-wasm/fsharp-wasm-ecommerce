@@ -19,6 +19,18 @@ let wire =
             refuses """{"id":"a","status":"paid","currency":"XXX","totals":{},"lines":[]}"""
             refuses """{"id":"a","status":"paid","currency":"EUR","totals":{},"lines":[{"sku":"x","quantity":0,"unit":1}]}"""
             refuses """{"id":"a","status":"paid","currency":"EUR","totals":{},"lines":[{"sku":"x","quantity":1,"unit":1.5}]}"""
+        testCase "the catalogue names every unit that can be bought, once, with its price" <| fun () ->
+            let j = Wire.catalogue Demo.products
+            let entries = Json.listOf "products" j
+            let skus = entries |> List.map (Json.stringOr "sku" "")
+            Expect.equal (Json.stringOr "currency" "" j, entries.Length) ("EUR", Demo.products |> List.sumBy (fun p -> (Configurator.all p).Length)) "all"
+            Expect.equal (List.distinct skus).Length skus.Length "once"
+            let first = List.head entries
+            let product = List.head Demo.products
+            let configuration = List.head (Configurator.all product)
+            Expect.equal (Json.stringOr "sku" "" first, Json.intOr "price" 0 first)
+                (Configurator.sku product configuration, int (Configurator.price product configuration).Minor) "unit and price"
+            Expect.isTrue ((Json.stringOr "name" "" first).StartsWith(product.Title + ", ")) "a name that says which"
         testCase "what is said back about an order" <| fun () ->
             for c in [ Pay "p"; Fulfil "TRK"; Deliver; Cancel "no"; Refund "broken" ] do
                 Expect.equal (Wire.commandOf (Wire.command c)) (Ok c) "command"
