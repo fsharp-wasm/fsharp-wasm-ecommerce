@@ -9,9 +9,6 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NuGetAudit>false</NuGetAudit>
     <NoWarn>$(NoWarn);NU1900;NETSDK1188</NoWarn>
-    <!-- a consumer that has its own checkout of the core names it (FSHARP_WASM_CORE_DIR), so that one copy is built -->
-    <FSharpWasmCoreRoot Condition="'$(FSharpWasmCoreRoot)' == '' and '$(FSHARP_WASM_CORE_DIR)' != ''">$(FSHARP_WASM_CORE_DIR)</FSharpWasmCoreRoot>
-    <FSharpWasmCoreRoot Condition="'$(FSharpWasmCoreRoot)' == ''">$(MSBuildThisFileDirectory)../../lib/fsharp-wasm-core</FSharpWasmCoreRoot>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Catalog.fs" />
@@ -23,6 +20,6 @@
     <Compile Include="Wire.fs" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="$(FSharpWasmCoreRoot)/FSharp.Wasm.Data/FSharp.Wasm.Data.fsproj" />
+    <PackageReference Include="FSharp.Wasm.Data" />
   </ItemGroup>
 </Project>
