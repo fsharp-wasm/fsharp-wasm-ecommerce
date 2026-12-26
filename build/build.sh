@@ -23,6 +23,6 @@ dotnet build "$ROOT/src/Storefront/Storefront.fsproj" -c Release --nologo -v q >
 PROJECT="$ROOT/src/Storefront.Browser"
 cd "$ROOT"
 dotnet tool restore > /dev/null
-dotnet fsharp-wasm "$PROJECT" --outDir "$OUT" --noCache
+${FW_WASM:-dotnet fsharp-wasm} "$PROJECT" --outDir "$OUT" --noCache
 wasm-tools validate "$OUT/StorefrontApp.wasm" --features all
 echo "built: $OUT/StorefrontApp.wasm ($(wc -c < "$OUT/StorefrontApp.wasm") bytes)"
