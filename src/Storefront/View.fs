@@ -235,4 +235,5 @@ module View =
                     (if m.Mode = Cockpit then shift 0.0f 56.0f (cockpit ui m (Vec2.create window.X h)) else shift 0.0f 56.0f scrolled)
                     bar ui env m window.X
                     (if m.CartOpen && m.Mode = Shop then cartPanel ui env m window else Empty) ]
-        Ui.rootText ui (fun k -> if focused then ui.Send(Pressed k)) (fun t -> if focused then ui.Send(Typed t)) content
+        // the code field is written: it takes Enter and Space itself, the toolkit would open it with them
+        Ui.rootClaiming (fun k -> focused && (k = "Enter" || k = "Space")) ui (fun k -> if focused then ui.Send(Pressed k)) (fun t -> if focused then ui.Send(Typed t)) content
