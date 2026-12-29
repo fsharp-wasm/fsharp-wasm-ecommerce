@@ -9,6 +9,9 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NuGetAudit>false</NuGetAudit>
     <NoWarn>$(NoWarn);NU1900;NETSDK1188</NoWarn>
+    <IsPackable>true</IsPackable>
+    <Description>The kernel of a shop: catalogue and configurator, pricing, cart, stock reservations and the order state machine. Pure F#, under .NET and as WebAssembly GC from the same sources.</Description>
+    <PackageTags>commerce;shop;fsharp;webassembly;wasmgc</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Catalog.fs" />
@@ -20,6 +23,8 @@
     <Compile Include="Wire.fs" />
   </ItemGroup>
   <ItemGroup>
+    <!-- the base library of the platform for the WebAssembly build: its package puts the collections (Map, Set) into the program; no dll, under .NET the BCL's and FSharp.Core's are the ones -->
+    <PackageReference Include="FSharp.Wasm.Core" PrivateAssets="none" ExcludeAssets="compile;runtime" />
     <PackageReference Include="FSharp.Wasm.Data" />
   </ItemGroup>
 </Project>
